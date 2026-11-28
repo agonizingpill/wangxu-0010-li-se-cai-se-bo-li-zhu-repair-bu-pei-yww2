@@ -3,7 +3,7 @@ from datetime import date
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Code = Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9-]{2,35}$")]
 Channel = Annotated[int, Field(ge=0, le=255)]
@@ -66,6 +66,24 @@ class MatchIn(BaseModel):
 class BeadLockIn(BaseModel):
     bead_code: Code
     job_id: int = Field(gt=0)
+
+
+class PairSeatIn(BaseModel):
+    socket: Code
+    bead_code: Code
+    job_id: int = Field(gt=0)
+
+
+class PairLockIn(BaseModel):
+    idempotency_key: Annotated[str, Field(min_length=8, max_length=80, pattern=r"^[A-Za-z][A-Za-z0-9_-]*$")]
+    seats: Annotated[tuple[PairSeatIn, PairSeatIn], Field(min_length=2, max_length=2)]
+
+    @model_validator(mode="after")
+    def distinct_seats(self):
+        if self.seats[0].socket == self.seats[1].socket or \
+                self.seats[0].bead_code == self.seats[1].bead_code:
+            raise ValueError("A pair order needs two different holes and two different spare beads")
+        return self
 
 
 class WithdrawalIn(BaseModel):
